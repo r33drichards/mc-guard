@@ -81,6 +81,7 @@ function loadGuardState() {
 // Assign the given location to be guarded
 async function guardArea(pos) {
   guardPos = pos
+  saveGuardState()
 
   // Claim a bed for respawn
   await claimBed()
