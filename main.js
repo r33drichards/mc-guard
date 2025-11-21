@@ -130,6 +130,9 @@ function isHermesNearby() {
 async function enterSleepMode() {
   if (sleepMode) return // Already in sleep mode
 
+  // Set immediately to prevent race condition with multiple physics tick calls
+  sleepMode = true
+
   try {
     const beds = bot.findBlocks({
       matching: bot.registry.blocksByName.white_bed?.id,
@@ -139,7 +142,7 @@ async function enterSleepMode() {
     })
 
     if (beds.length === 0) {
-      console.log("No beds found for sleeping")
+      sleepMode = false
       return
     }
 
@@ -157,17 +160,17 @@ async function enterSleepMode() {
 
         // Sleep
         await bot.sleep(bedBlock)
-        sleepMode = true
         currentBed = bedBlock
         console.log("Entering sleep mode, will wake when hermes is nearby...")
 
-        // Start monitoring for hermes
+        // Start monitoring for hermes (check more frequently)
         hermesCheckInterval = setInterval(() => {
-          if (isHermesNearby()) {
+          const nearby = isHermesNearby()
+          if (nearby) {
             console.log("Hermes detected! Waking up to guard...")
             exitSleepMode()
           }
-        }, 2000) // Check every 2 seconds
+        }, 500) // Check every 0.5 seconds for faster response
 
         break // Successfully entered sleep mode
       } catch {
@@ -217,11 +220,17 @@ bot.on('stoppedAttacking', () => {
 bot.on('physicsTick', () => {
   if (!guardPos) return // Do nothing if bot is not guarding anything
 
-  // If in sleep mode, the interval will handle waking up
-  if (sleepMode) return
-
-  // Check if hermes is nearby
+  // Check if hermes is nearby (even while sleeping)
   const hermesNearby = isHermesNearby()
+
+  // If in sleep mode, check if hermes arrived to wake up
+  if (sleepMode) {
+    if (hermesNearby) {
+      console.log("Hermes detected nearby! Waking up...")
+      exitSleepMode()
+    }
+    return
+  }
 
   // If hermes is not nearby and we're not in combat, enter sleep mode
   if (!hermesNearby && !bot.pvp.target) {
