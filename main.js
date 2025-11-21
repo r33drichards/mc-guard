@@ -33,6 +33,13 @@ bot.once("spawn", () => {
   }
   bot.autoEat.enableAuto()
   bot.armorManager.equipAll()
+
+  // Load and resume guard position if it exists
+  const savedPos = loadGuardState()
+  if (savedPos) {
+    console.log('Resuming guarding at saved position...')
+    guardArea(savedPos)
+  }
 });
 let guardPos = null
 let bedClaimed = false
