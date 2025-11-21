@@ -8,6 +8,7 @@ const { pathfinder, Movements, goals } = require('mineflayer-pathfinder')
 const pvp = require('mineflayer-pvp').plugin
 const armorManager = require("mineflayer-armor-manager");
 const autoEat = require('mineflayer-auto-eat')
+const fs = require('fs')
 
 
 
