@@ -96,6 +96,7 @@ async function guardArea(pos) {
 function stopGuarding() {
   guardPos = null
   bedClaimed = false
+  saveGuardState()
   bot.pvp.stop()
   bot.pathfinder.setGoal(null)
 }
