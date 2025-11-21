@@ -237,17 +237,19 @@ bot.on('physicsTick', () => {
     return
   }
 
-  // If hermes is not nearby and we're not in combat, enter sleep mode
+  // If hermes is not nearby and we're not in combat, try to enter sleep mode
   if (!hermesNearby && !bot.pvp.target) {
     enterSleepMode()
-    return
+    // Don't return here - if sleep mode fails (no beds), we still want to attack
   }
 
-  // Attack all nearby hostile mobs
-  const entity = bot.nearestEntity((e) => e.type === 'hostile')
-  if (entity) {
-    // Start attacking
-    bot.pvp.attack(entity)
+  // Attack all nearby hostile mobs (unless in sleep mode)
+  if (!sleepMode) {
+    const entity = bot.nearestEntity((e) => e.type === 'hostile')
+    if (entity) {
+      // Start attacking
+      bot.pvp.attack(entity)
+    }
   }
 })
 
