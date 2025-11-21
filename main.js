@@ -53,6 +53,31 @@ function saveGuardState() {
   }
 }
 
+// Load guard position from disk
+function loadGuardState() {
+  const stateFile = `guard-state-${bot.username}.json`
+
+  try {
+    if (!fs.existsSync(stateFile)) {
+      console.log('No saved guard state found')
+      return null
+    }
+
+    const data = fs.readFileSync(stateFile, 'utf8')
+    const state = JSON.parse(data)
+
+    if (state.guardPos) {
+      console.log(`Loaded guard position: ${state.guardPos.x}, ${state.guardPos.y}, ${state.guardPos.z}`)
+      return state.guardPos
+    }
+
+    return null
+  } catch (error) {
+    console.error(`Failed to load guard state: ${error.message}`)
+    return null
+  }
+}
+
 // Assign the given location to be guarded
 async function guardArea(pos) {
   guardPos = pos
