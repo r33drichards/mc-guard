@@ -304,3 +304,17 @@ bot.on('chat', (username, message) => {
     stopGuarding()
   }
 })
+
+// Handle errors gracefully
+bot.on('error', (err) => {
+  console.error(`Bot error: ${err.message}`)
+})
+
+bot.on('end', (reason) => {
+  console.log(`Bot disconnected: ${reason || 'Unknown reason'}`)
+  console.log('Container will restart automatically...')
+})
+
+bot.on('kicked', (reason) => {
+  console.log(`Bot was kicked: ${reason}`)
+})
