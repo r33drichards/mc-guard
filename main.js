@@ -130,9 +130,6 @@ function isHermesNearby() {
 async function enterSleepMode() {
   if (sleepMode) return // Already in sleep mode
 
-  // Set immediately to prevent race condition with multiple physics tick calls
-  sleepMode = true
-
   try {
     const beds = bot.findBlocks({
       matching: bot.registry.blocksByName.white_bed?.id,
@@ -142,9 +139,11 @@ async function enterSleepMode() {
     })
 
     if (beds.length === 0) {
-      sleepMode = false
-      return
+      return // No beds available, stay active and guard
     }
+
+    // Set sleepMode AFTER confirming beds exist
+    sleepMode = true
 
     // Shuffle beds randomly to avoid conflicts when multiple bots are running
     const shuffledBeds = beds.sort(() => Math.random() - 0.5)
@@ -196,11 +195,14 @@ function exitSleepMode() {
     hermesCheckInterval = null
   }
 
-  // Wake up
+  // Wake up (only if actually sleeping)
   try {
-    bot.wake()
+    if (bot.isSleeping) {
+      bot.wake()
+    }
   } catch (e) {
-    // Already awake
+    // Already awake or error waking
+    console.log(`Wake error (non-critical): ${e.message}`)
   }
 
   // Resume guarding
