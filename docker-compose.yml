@@ -19,6 +19,31 @@ services:
       - BOT_PASSWORD=qwerty123
       - BOT_HOST=centerbeam.proxy.rlwy.net
       - BOT_PORT=40387
+  bot33:
+    build: .
+    container_name: mc-guard33
+    # ports:
+    #   - "3001:3001"
+    #   - "3002:3002"
+    restart: unless-stopped
+    environment:
+      - BOT_USERNAME=guard33
+      - BOT_PASSWORD=qwerty123
+      - BOT_HOST=centerbeam.proxy.rlwy.net
+      - BOT_PORT=40387
+
+  bot44:
+    build: .
+    container_name: mc-guard44
+    # ports:
+    #   - "3001:3001"
+    #   - "3002:3002"
+    restart: unless-stopped
+    environment:
+      - BOT_USERNAME=guard44
+      - BOT_PASSWORD=qwerty123
+      - BOT_HOST=centerbeam.proxy.rlwy.net
+      - BOT_PORT=40387
   bot3:
     build: .
     container_name: mc-guard3
@@ -44,6 +69,28 @@ services:
     environment:
       - GUARD_COMMAND=monguard
       - BOT_USERNAME=monguard2
+      - BOT_PASSWORD=qwerty123
+      - BOT_HOST=centerbeam.proxy.rlwy.net
+      - BOT_PORT=40387
+
+  d3guard1:
+    build: .
+    container_name: mc-d3guard1
+    restart: unless-stopped
+    environment:
+      - GUARD_COMMAND=dguard
+      - BOT_USERNAME=d3guard1
+      - BOT_PASSWORD=qwerty123
+      - BOT_HOST=centerbeam.proxy.rlwy.net
+      - BOT_PORT=40387
+
+  d3guard2:
+    build: .
+    container_name: mc-d3guard2
+    restart: unless-stopped
+    environment:
+      - GUARD_COMMAND=dguard
+      - BOT_USERNAME=d3guard2
       - BOT_PASSWORD=qwerty123
       - BOT_HOST=centerbeam.proxy.rlwy.net
       - BOT_PORT=40387
