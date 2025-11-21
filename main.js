@@ -40,6 +40,19 @@ let sleepMode = false
 let currentBed = null
 let hermesCheckInterval = null
 
+// Save guard position to disk
+function saveGuardState() {
+  const stateFile = `guard-state-${bot.username}.json`
+  const state = { guardPos }
+
+  try {
+    fs.writeFileSync(stateFile, JSON.stringify(state, null, 2))
+    console.log(`Guard state saved: ${guardPos ? 'position set' : 'cleared'}`)
+  } catch (error) {
+    console.error(`Failed to save guard state: ${error.message}`)
+  }
+}
+
 // Assign the given location to be guarded
 async function guardArea(pos) {
   guardPos = pos
