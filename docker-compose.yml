@@ -1,0 +1,49 @@
+services:
+  bot:
+    build: .
+    container_name: mc-guard
+    # ports:
+    #   - "3001:3001"
+    #   - "3002:3002"
+    restart: unless-stopped
+
+  bot2:
+    build: .
+    container_name: mc-guard2
+    # ports:
+    #   - "3001:3001"
+    #   - "3002:3002"
+    restart: unless-stopped
+    environment:
+      - BOT_USERNAME=guard2
+      - BOT_PASSWORD=qwerty123
+      - BOT_HOST=centerbeam.proxy.rlwy.net
+      - BOT_PORT=40387
+  bot3:
+    build: .
+    container_name: mc-guard3
+    # ports:
+    #   - "3001:3001"
+    #   - "3002:3002"
+    restart: unless-stopped
+    environment:
+      - GUARD_COMMAND=monguard
+      - BOT_USERNAME=monguard
+      - BOT_PASSWORD=qwerty123
+      - BOT_HOST=centerbeam.proxy.rlwy.net
+      - BOT_PORT=40387
+
+
+  bot4:
+    build: .
+    container_name: mc-guard4
+    # ports:
+    #   - "3001:3001"
+    #   - "3002:3002"
+    restart: unless-stopped
+    environment:
+      - GUARD_COMMAND=monguard
+      - BOT_USERNAME=monguard2
+      - BOT_PASSWORD=qwerty123
+      - BOT_HOST=centerbeam.proxy.rlwy.net
+      - BOT_PORT=40387

@@ -1,0 +1,253 @@
+/**
+ * This bot example shows the basic usage of the mineflayer-pvp plugin for guarding a defined area from nearby mobs.
+ */
+
+
+const mineflayer = require('mineflayer')
+const { pathfinder, Movements, goals } = require('mineflayer-pathfinder')
+const pvp = require('mineflayer-pvp').plugin
+const armorManager = require("mineflayer-armor-manager");
+const autoEat = require('mineflayer-auto-eat')
+
+
+
+const bot = mineflayer.createBot({
+  host: process.env.BOT_HOST || 'centerbeam.proxy.rlwy.net',
+  port: process.env.BOT_PORT || 40387,
+  username: process.env.BOT_USERNAME || 'guard',
+  password: process.env.BOT_PASSWORD || 'qwerty123'
+})
+
+
+bot.once("spawn", () => {
+  bot.loadPlugin(pathfinder)
+  bot.loadPlugin(pvp)
+  bot.loadPlugin(armorManager);
+  bot.loadPlugin(autoEat.loader)
+
+  // Enable auto-eat with rotten flesh included
+  bot.autoEat.options = {
+    priority: 'foodPoints',
+    bannedFood: [] // Don't ban any food, including rotten flesh
+  }
+  bot.autoEat.enableAuto()
+  bot.armorManager.equipAll()
+});
+let guardPos = null
+let bedClaimed = false
+let sleepMode = false
+let currentBed = null
+let hermesCheckInterval = null
+
+// Assign the given location to be guarded
+async function guardArea(pos) {
+  guardPos = pos
+
+  // Claim a bed for respawn
+  await claimBed()
+
+  // We we are not currently in combat, move to the guard pos
+  if (!bot.pvp.target) {
+    moveToGuardPos()
+  }
+}
+
+// Cancel all pathfinder and combat
+function stopGuarding() {
+  guardPos = null
+  bedClaimed = false
+  bot.pvp.stop()
+  bot.pathfinder.setGoal(null)
+}
+
+// Pathfinder to the guard position
+function moveToGuardPos() {
+  bot.pathfinder.setMovements(new Movements(bot))
+  bot.pathfinder.setGoal(new goals.GoalBlock(guardPos.x, guardPos.y, guardPos.z))
+}
+
+// Check if player named hermes is nearby
+function isHermesNearby() {
+  const hermesPlayer = bot.players['hermes']
+  if (!hermesPlayer || !hermesPlayer.entity) return false
+
+  const distance = bot.entity.position.distanceTo(hermesPlayer.entity.position)
+  return distance < 32 // Within 32 blocks
+}
+
+// Enter sleep mode and monitor for hermes
+async function enterSleepMode() {
+  if (sleepMode) return // Already in sleep mode
+
+  try {
+    // Find a bed if we don't have one
+    if (!currentBed) {
+      const beds = bot.findBlocks({
+        matching: bot.registry.blocksByName.white_bed?.id,
+        maxDistance: 32,
+        count: 10,
+        point: guardPos
+      })
+
+      if (beds.length === 0) {
+        console.log("No beds found for sleeping")
+        return
+      }
+
+      // Get closest bed
+      const bedPos = beds.sort((a, b) => {
+        return guardPos.distanceTo(a) - guardPos.distanceTo(b)
+      })[0]
+
+      currentBed = bot.blockAt(bedPos)
+    }
+
+    if (!currentBed) return
+
+    // Navigate to bed
+    await bot.pathfinder.goto(new goals.GoalNear(currentBed.position.x, currentBed.position.y, currentBed.position.z, 2))
+
+    // Sleep
+    await bot.sleep(currentBed)
+    sleepMode = true
+    console.log("Entering sleep mode, will wake when hermes is nearby...")
+
+    // Start monitoring for hermes
+    hermesCheckInterval = setInterval(() => {
+      if (isHermesNearby()) {
+        console.log("Hermes detected! Waking up to guard...")
+        exitSleepMode()
+      }
+    }, 2000) // Check every 2 seconds
+
+  } catch (e) {
+    console.log(`Failed to enter sleep mode: ${e.message}`)
+    sleepMode = false
+  }
+}
+
+// Exit sleep mode and resume guarding
+function exitSleepMode() {
+  if (!sleepMode) return
+
+  sleepMode = false
+
+  // Clear monitoring interval
+  if (hermesCheckInterval) {
+    clearInterval(hermesCheckInterval)
+    hermesCheckInterval = null
+  }
+
+  // Wake up
+  try {
+    bot.wake()
+  } catch (e) {
+    // Already awake
+  }
+
+  // Resume guarding
+  if (guardPos) {
+    moveToGuardPos()
+  }
+}
+
+// Called when the bot has killed it's target.
+bot.on('stoppedAttacking', () => {
+  if (guardPos) {
+    moveToGuardPos()
+  }
+})
+
+// Check for new enemies to attack
+bot.on('physicsTick', () => {
+  if (!guardPos) return // Do nothing if bot is not guarding anything
+
+  // If in sleep mode, the interval will handle waking up
+  if (sleepMode) return
+
+  // Check if hermes is nearby
+  const hermesNearby = isHermesNearby()
+
+  // If hermes is not nearby and we're not in combat, enter sleep mode
+  if (!hermesNearby && !bot.pvp.target) {
+    enterSleepMode()
+    return
+  }
+
+  // Attack all nearby hostile mobs
+  const entity = bot.nearestEntity((e) => e.type === 'hostile')
+  if (entity) {
+    // Start attacking
+    bot.pvp.attack(entity)
+  }
+})
+
+// Claim a bed for respawning
+async function claimBed() {
+  if (bedClaimed) return
+
+  try {
+    const beds = bot.findBlocks({
+      matching: bot.registry.blocksByName.white_bed?.id,
+      maxDistance: 32,
+      count: 10,
+      point: guardPos
+    })
+
+    if (beds.length === 0) {
+      console.log("No beds found nearby")
+      return
+    }
+
+    // Try beds closest to guard position
+    const sortedBeds = beds.sort((a, b) => {
+      return guardPos.distanceTo(a) - guardPos.distanceTo(b)
+    })
+
+    for (const bedPos of sortedBeds) {
+      try {
+        const bedBlock = bot.blockAt(bedPos)
+        if (!bedBlock) continue
+
+        // Navigate to the bed
+        await bot.pathfinder.goto(new goals.GoalNear(bedPos.x, bedPos.y, bedPos.z, 2))
+
+        // Sleep to set respawn point
+        await bot.sleep(bedBlock)
+        console.log("Bed claimed for respawn")
+        bedClaimed = true
+
+        // Wake up immediately and return to guard position
+        bot.wake()
+        break
+      } catch {
+        // This bed didn't work, try the next one
+      }
+    }
+  } catch (e) {
+    console.log(`Failed to claim bed: ${e.message}`)
+  }
+}
+
+// Listen for player commands
+bot.on('chat', (username, message) => {
+  // Guard the location the player is standing
+  const guardCommand = process.env.GUARD_COMMAND || 'guard'
+  if (message === guardCommand) {
+    const player = bot.players[username]
+
+    if (!player) {
+      bot.chat("I can't see you.")
+      return
+    }
+
+    bot.chat('I will guard that location.')
+    guardArea(player.entity.position)
+  }
+
+  // Stop guarding
+  if (message === 'stop') {
+    bot.chat('I will no longer guard this area.')
+    stopGuarding()
+  }
+})
