@@ -148,36 +148,38 @@ async function enterSleepMode() {
     // Set sleepMode AFTER confirming beds exist
     sleepMode = true
 
-    // Shuffle beds randomly to avoid conflicts when multiple bots are running
-    const shuffledBeds = beds.sort(() => Math.random() - 0.5)
+    // Pick ONE random bed to avoid all bots trying the same beds
+    const randomIndex = Math.floor(Math.random() * beds.length)
+    const bedPos = beds[randomIndex]
 
-    // Try beds until one works
-    for (const bedPos of shuffledBeds) {
-      try {
-        const bedBlock = bot.blockAt(bedPos)
-        if (!bedBlock) continue
-
-        // Navigate to bed
-        await bot.pathfinder.goto(new goals.GoalNear(bedPos.x, bedPos.y, bedPos.z, 2))
-
-        // Sleep
-        await bot.sleep(bedBlock)
-        currentBed = bedBlock
-        console.log("Entering sleep mode, will wake when hermes is nearby...")
-
-        // Start monitoring for hermes (check more frequently)
-        hermesCheckInterval = setInterval(() => {
-          const nearby = isHermesNearby()
-          if (nearby) {
-            console.log("Hermes detected! Waking up to guard...")
-            exitSleepMode()
-          }
-        }, 500) // Check every 0.5 seconds for faster response
-
-        break // Successfully entered sleep mode
-      } catch {
-        // This bed didn't work, try the next one
+    try {
+      const bedBlock = bot.blockAt(bedPos)
+      if (!bedBlock) {
+        sleepMode = false
+        return
       }
+
+      // Navigate to bed
+      await bot.pathfinder.goto(new goals.GoalNear(bedPos.x, bedPos.y, bedPos.z, 2))
+
+      // Sleep
+      await bot.sleep(bedBlock)
+      currentBed = bedBlock
+      console.log("Entering sleep mode, will wake when hermes is nearby...")
+
+      // Start monitoring for hermes (check more frequently)
+      hermesCheckInterval = setInterval(() => {
+        const nearby = isHermesNearby()
+        if (nearby) {
+          console.log("Hermes detected! Waking up to guard...")
+          exitSleepMode()
+        }
+      }, 500) // Check every 0.5 seconds for faster response
+
+    } catch (err) {
+      // This bed didn't work, sleep mode failed
+      sleepMode = false
+      console.log(`Failed to sleep: ${err.message}`)
     }
 
   } catch (e) {
@@ -245,7 +247,12 @@ bot.on('physicsTick', () => {
 
   // Attack all nearby hostile mobs (unless in sleep mode)
   if (!sleepMode) {
-    const entity = bot.nearestEntity((e) => e.type === 'hostile')
+    // Search for hostile mobs within 64 blocks (expanded radius)
+    const entity = bot.nearestEntity((e) => {
+      if (e.type !== 'hostile') return false
+      const distance = bot.entity.position.distanceTo(e.position)
+      return distance < 64 // Expanded from default ~16 to 64 blocks
+    })
     if (entity) {
       // Start attacking
       bot.pvp.attack(entity)
@@ -273,28 +280,27 @@ async function claimBed() {
       return
     }
 
-    // Shuffle beds randomly to avoid conflicts when multiple bots are running
-    const shuffledBeds = beds.sort(() => Math.random() - 0.5)
+    // Pick ONE random bed to avoid conflicts when multiple bots are running
+    const randomIndex = Math.floor(Math.random() * beds.length)
+    const bedPos = beds[randomIndex]
 
-    for (const bedPos of shuffledBeds) {
-      try {
-        const bedBlock = bot.blockAt(bedPos)
-        if (!bedBlock) continue
+    try {
+      const bedBlock = bot.blockAt(bedPos)
+      if (!bedBlock) return
 
-        // Navigate to the bed
-        await bot.pathfinder.goto(new goals.GoalNear(bedPos.x, bedPos.y, bedPos.z, 2))
+      // Navigate to the bed
+      await bot.pathfinder.goto(new goals.GoalNear(bedPos.x, bedPos.y, bedPos.z, 2))
 
-        // Sleep to set respawn point
-        await bot.sleep(bedBlock)
-        console.log("Bed claimed for respawn")
-        bedClaimed = true
+      // Sleep to set respawn point
+      await bot.sleep(bedBlock)
+      console.log("Bed claimed for respawn")
+      bedClaimed = true
 
-        // Wake up immediately and return to guard position
-        bot.wake()
-        break
-      } catch {
-        // This bed didn't work, try the next one
-      }
+      // Wake up immediately and return to guard position
+      bot.wake()
+    } catch (err) {
+      // This bed didn't work
+      console.log(`Failed to claim bed: ${err.message}`)
     }
   } catch (e) {
     console.log(`Failed to claim bed: ${e.message}`)
