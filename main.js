@@ -245,11 +245,16 @@ bot.on('physicsTick', () => {
     // Don't return here - if sleep mode fails (no beds), we still want to attack
   }
 
-  // Attack all nearby hostile mobs (unless in sleep mode)
+  // Attack all nearby hostile mobs and guardians (unless in sleep mode)
   if (!sleepMode) {
-    // Search for hostile mobs within 64 blocks (expanded radius)
+    // Search for hostile mobs and guardians within 64 blocks (expanded radius)
     const entity = bot.nearestEntity((e) => {
-      if (e.type !== 'hostile') return false
+      // Attack hostile mobs OR specifically target guardians
+      const isHostile = e.type === 'hostile'
+      const isGuardian = e.name === 'guardian' || e.name === 'elder_guardian'
+
+      if (!isHostile && !isGuardian) return false
+
       const distance = bot.entity.position.distanceTo(e.position)
       return distance < 64 // Expanded from default ~16 to 64 blocks
     })
