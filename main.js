@@ -9,7 +9,6 @@ const pvp = require('mineflayer-pvp').plugin
 const armorManager = require("mineflayer-armor-manager");
 const autoEat = require('mineflayer-auto-eat')
 const fs = require('fs')
-const Vec3 = require('vec3')
 
 
 
@@ -132,8 +131,8 @@ async function enterSleepMode() {
   if (sleepMode) return // Already in sleep mode
 
   try {
-    // Convert guardPos to Vec3 if needed (e.g., when loaded from JSON)
-    const searchPoint = guardPos.floored ? guardPos : new Vec3(guardPos.x, guardPos.y, guardPos.z)
+    // Use bot position if guardPos doesn't have Vec3 methods (loaded from JSON)
+    const searchPoint = guardPos.floored ? guardPos : bot.entity.position
 
     const beds = bot.findBlocks({
       matching: bot.registry.blocksByName.white_bed?.id,
@@ -257,8 +256,8 @@ async function claimBed() {
   if (bedClaimed) return
 
   try {
-    // Convert guardPos to Vec3 if needed (e.g., when loaded from JSON)
-    const searchPoint = guardPos.floored ? guardPos : new Vec3(guardPos.x, guardPos.y, guardPos.z)
+    // Use bot position if guardPos doesn't have Vec3 methods (loaded from JSON)
+    const searchPoint = guardPos.floored ? guardPos : bot.entity.position
 
     const beds = bot.findBlocks({
       matching: bot.registry.blocksByName.white_bed?.id,
