@@ -34,11 +34,14 @@ bot.once("spawn", () => {
   bot.autoEat.enableAuto()
   bot.armorManager.equipAll()
 
-  // Load and resume guard position if it exists
+  // Load and resume guard position if it exists, otherwise guard current position
   const savedPos = loadGuardState()
   if (savedPos) {
     console.log('Resuming guarding at saved position...')
     guardArea(savedPos)
+  } else {
+    console.log('No saved position, guarding current spawn location...')
+    guardArea(bot.entity.position.clone())
   }
 });
 let guardPos = null
