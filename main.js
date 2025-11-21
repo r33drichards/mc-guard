@@ -128,45 +128,49 @@ async function enterSleepMode() {
   if (sleepMode) return // Already in sleep mode
 
   try {
-    // Find a bed if we don't have one
-    if (!currentBed) {
-      const beds = bot.findBlocks({
-        matching: bot.registry.blocksByName.white_bed?.id,
-        maxDistance: 32,
-        count: 10,
-        point: guardPos
-      })
+    const beds = bot.findBlocks({
+      matching: bot.registry.blocksByName.white_bed?.id,
+      maxDistance: 32,
+      count: 10,
+      point: guardPos
+    })
 
-      if (beds.length === 0) {
-        console.log("No beds found for sleeping")
-        return
-      }
-
-      // Get closest bed
-      const bedPos = beds.sort((a, b) => {
-        return guardPos.distanceTo(a) - guardPos.distanceTo(b)
-      })[0]
-
-      currentBed = bot.blockAt(bedPos)
+    if (beds.length === 0) {
+      console.log("No beds found for sleeping")
+      return
     }
 
-    if (!currentBed) return
+    // Shuffle beds randomly to avoid conflicts when multiple bots are running
+    const shuffledBeds = beds.sort(() => Math.random() - 0.5)
 
-    // Navigate to bed
-    await bot.pathfinder.goto(new goals.GoalNear(currentBed.position.x, currentBed.position.y, currentBed.position.z, 2))
+    // Try beds until one works
+    for (const bedPos of shuffledBeds) {
+      try {
+        const bedBlock = bot.blockAt(bedPos)
+        if (!bedBlock) continue
 
-    // Sleep
-    await bot.sleep(currentBed)
-    sleepMode = true
-    console.log("Entering sleep mode, will wake when hermes is nearby...")
+        // Navigate to bed
+        await bot.pathfinder.goto(new goals.GoalNear(bedPos.x, bedPos.y, bedPos.z, 2))
 
-    // Start monitoring for hermes
-    hermesCheckInterval = setInterval(() => {
-      if (isHermesNearby()) {
-        console.log("Hermes detected! Waking up to guard...")
-        exitSleepMode()
+        // Sleep
+        await bot.sleep(bedBlock)
+        sleepMode = true
+        currentBed = bedBlock
+        console.log("Entering sleep mode, will wake when hermes is nearby...")
+
+        // Start monitoring for hermes
+        hermesCheckInterval = setInterval(() => {
+          if (isHermesNearby()) {
+            console.log("Hermes detected! Waking up to guard...")
+            exitSleepMode()
+          }
+        }, 2000) // Check every 2 seconds
+
+        break // Successfully entered sleep mode
+      } catch {
+        // This bed didn't work, try the next one
       }
-    }, 2000) // Check every 2 seconds
+    }
 
   } catch (e) {
     console.log(`Failed to enter sleep mode: ${e.message}`)
@@ -247,12 +251,10 @@ async function claimBed() {
       return
     }
 
-    // Try beds closest to guard position
-    const sortedBeds = beds.sort((a, b) => {
-      return guardPos.distanceTo(a) - guardPos.distanceTo(b)
-    })
+    // Shuffle beds randomly to avoid conflicts when multiple bots are running
+    const shuffledBeds = beds.sort(() => Math.random() - 0.5)
 
-    for (const bedPos of sortedBeds) {
+    for (const bedPos of shuffledBeds) {
       try {
         const bedBlock = bot.blockAt(bedPos)
         if (!bedBlock) continue
